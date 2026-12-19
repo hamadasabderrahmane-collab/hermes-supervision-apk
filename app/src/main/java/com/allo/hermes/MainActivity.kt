@@ -28,6 +28,10 @@ class MainActivity : AppCompatActivity() {
         CookieManager.getInstance().setAcceptCookie(true)
         web.settings.javaScriptEnabled = true
         web.settings.domStorageEnabled = true
+        // Certains serveurs refusent l'identifiant WebView (mention « wv ») : on présente un navigateur Chrome classique.
+        web.settings.userAgentString = web.settings.userAgentString
+            .replace("; wv", "")
+            .replace("Version/4.0 ", "")
 
         web.webViewClient = object : WebViewClient() {
 
