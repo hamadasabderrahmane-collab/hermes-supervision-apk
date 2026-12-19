@@ -14,7 +14,7 @@ import androidx.appcompat.app.AppCompatActivity
 
 class MainActivity : AppCompatActivity() {
 
-    private val hermesUrl = "https://contactcenter360.icosnet.com/hermes360/Supervision/Login.aspx?Id_Admin=1&Culture_inf=fr-FR&Oid_Company=h8DfFqsK&Oid_Network=&Oid_Network_Agent=&Station=&Phone=&COLOR=LIGHT&Tz=W.%20Central%20Africa%20Standard%20Time"
+    private val hermesUrl = "https://contactcenter360.icosnet.com/hermes360/Admin/Launcher/login"
     private lateinit var web: WebView
 
     @SuppressLint("SetJavaScriptEnabled")
