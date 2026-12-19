@@ -2,9 +2,14 @@ package com.allo.hermes
 
 import android.annotation.SuppressLint
 import android.os.Bundle
+import android.text.InputType
 import android.webkit.CookieManager
+import android.webkit.HttpAuthHandler
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.EditText
+import android.widget.LinearLayout
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 
 class MainActivity : AppCompatActivity() {
@@ -25,6 +30,39 @@ class MainActivity : AppCompatActivity() {
         web.settings.domStorageEnabled = true
 
         web.webViewClient = object : WebViewClient() {
+
+            // Le serveur demande un identifiant (authentification HTTP / Windows).
+            // On affiche un formulaire ; la WebView garde ensuite l'identifiant.
+            override fun onReceivedHttpAuthRequest(
+                view: WebView,
+                handler: HttpAuthHandler,
+                host: String?,
+                realm: String?
+            ) {
+                val layout = LinearLayout(this@MainActivity).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(48, 16, 48, 0)
+                }
+                val user = EditText(this@MainActivity).apply { hint = "Identifiant" }
+                val pass = EditText(this@MainActivity).apply {
+                    hint = "Mot de passe"
+                    inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+                }
+                layout.addView(user)
+                layout.addView(pass)
+
+                AlertDialog.Builder(this@MainActivity)
+                    .setTitle("Connexion au serveur Hermès")
+                    .setMessage(realm ?: host ?: "")
+                    .setView(layout)
+                    .setCancelable(false)
+                    .setPositiveButton("Valider") { _, _ ->
+                        handler.proceed(user.text.toString(), pass.text.toString())
+                    }
+                    .setNegativeButton("Annuler") { _, _ -> handler.cancel() }
+                    .show()
+            }
+
             override fun onPageFinished(view: WebView, url: String?) {
                 // Injecte le tableau de bord par-dessus la page Hermes360.
                 val js = assets.open("hermes_overlay.js").bufferedReader().use { it.readText() }
