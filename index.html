@@ -80,7 +80,7 @@
   </table>
   <h2 style="font-size:1rem;color:#1f3a5f;">Cumul de la journée (en minutes, un relevé = une minute)</h2>
   <table style="margin-bottom:16px;">
-    <thead><tr><th>Agent</th><th>Assistance</th><th>Pause</th><th>Post-travail</th><th>Autre</th><th>Hors assistance (pause + post)</th></tr></thead>
+    <thead><tr><th>Agent</th><th>Assistance</th><th>Pause déjeuner</th><th>Autre pause</th><th>Post-travail</th><th>Autre</th><th>Hors assistance (total)</th></tr></thead>
     <tbody id="tempsCumul"></tbody>
   </table>
   </div>
@@ -101,7 +101,7 @@ function showTab(which){
   document.getElementById("btn-temps").classList.toggle("on", which === "temps");
 }
 
-const GRP = {recep:"Assistance", entrant:"Assistance", manuel:"Assistance", att:"Assistance", dej:"Pause", pause:"Pause", postE:"Post-travail", postM:"Post-travail"};
+const GRP = {recep:"Assistance", entrant:"Assistance", manuel:"Assistance", att:"Assistance", dej:"Pause déjeuner", pause:"Autre pause", postE:"Post-travail", postM:"Post-travail"};
 function renderTemps(){
   const last = rows.find(r => r.files && Array.isArray(r.files.agents));
   document.getElementById("tempsDernier").innerHTML = last
@@ -111,15 +111,20 @@ function renderTemps(){
   rows.forEach(r => {
     if (!r.files || !Array.isArray(r.files.agents)) return;
     r.files.agents.forEach(a => {
-      const v = cum[a.nom] || (cum[a.nom] = {ass:0, pause:0, post:0, autre:0});
+      const v = cum[a.nom] || (cum[a.nom] = {ass:0, dej:0, pause:0, post:0, autre:0});
       const g = GRP[a.cat];
-      if (g === "Assistance") v.ass++; else if (g === "Pause") v.pause++; else if (g === "Post-travail") v.post++; else v.autre++;
+      if (g === "Assistance") v.ass++;
+      else if (g === "Pause déjeuner") v.dej++;
+      else if (g === "Autre pause") v.pause++;
+      else if (g === "Post-travail") v.post++;
+      else v.autre++;
     });
   });
-  const list = Object.entries(cum).sort((x, y) => (y[1].pause + y[1].post) - (x[1].pause + x[1].post));
+  const hors = v => v.dej + v.pause + v.post;
+  const list = Object.entries(cum).sort((x, y) => hors(y[1]) - hors(x[1]));
   document.getElementById("tempsCumul").innerHTML = list.length
-    ? list.map(([n, v]) => `<tr><td>${n}</td><td>${v.ass}</td><td>${v.pause}</td><td>${v.post}</td><td>${v.autre}</td><td><b>${v.pause + v.post}</b></td></tr>`).join("")
-    : '<tr><td colspan="6">Pas de données</td></tr>';
+    ? list.map(([n, v]) => `<tr><td>${n}</td><td>${v.ass}</td><td>${v.dej}</td><td>${v.pause}</td><td>${v.post}</td><td>${v.autre}</td><td><b>${hors(v)}</b></td></tr>`).join("")
+    : '<tr><td colspan="7">Pas de données</td></tr>';
 }
 showTab("vue");
 
