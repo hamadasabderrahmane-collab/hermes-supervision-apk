@@ -22,6 +22,8 @@
   .state{display:inline-block;padding:2px 10px;border-radius:10px;color:#fff;font-size:.8rem;}
   .live{background:#27ae60;} .dead{background:#c0392b;}
   svg{width:100%;height:120px;background:#fff;border-radius:12px;}
+  .tabbtn{background:#eef2f8;border:0;border-radius:8px;padding:6px 12px;color:#1f3a5f;font-weight:600;cursor:pointer;}
+  .tabbtn.on{background:#1f3a5f;color:#fff;}
 </style>
 </head>
 <body>
@@ -35,13 +37,13 @@
     <div class="card"><div class="lbl">Appels en cours</div><div class="big" id="enc">–</div></div>
   </div>
 
+  <div class="tabs" style="display:flex;gap:6px;margin:12px 0;">
+    <button id="btn-vue" class="tabbtn" onclick="showTab('vue')">Vue d'ensemble</button>
+    <button id="btn-min" class="tabbtn" onclick="showTab('min')">Relevés par minute</button>
+  </div>
+  <div id="tab-vue">
   <h2 style="font-size:1rem;color:#1f3a5f;">Aujourd'hui</h2>
   <div id="day"></div>
-  <h2 style="font-size:1rem;color:#1f3a5f;">Relevés par minute (aujourd'hui)</h2>
-  <table style="margin-bottom:16px;">
-    <thead><tr><th>Heure</th><th>En attente</th><th>Attente réception</th><th>Post-travail</th><th>En ligne (entrant/manuel)</th><th>Connectés</th><th>En cours</th></tr></thead>
-    <tbody id="episodes"></tbody>
-  </table>
 
   <h2 style="font-size:1rem;color:#1f3a5f;">Connectés et attente – aujourd'hui</h2>
   <svg id="chart" viewBox="0 0 600 120" preserveAspectRatio="none"></svg>
@@ -59,6 +61,15 @@
     <thead><tr><th>Heure</th><th>Connectés</th><th>En attente</th><th>En cours</th></tr></thead>
     <tbody id="rows"></tbody>
   </table>
+  </div>
+
+  <div id="tab-min" style="display:none">
+  <h2 style="font-size:1rem;color:#1f3a5f;">Relevés par minute (aujourd'hui)</h2>
+  <table style="margin-bottom:16px;">
+    <thead><tr><th>Heure</th><th>En attente</th><th>Attente réception</th><th>Post-travail</th><th>En ligne (entrant/manuel)</th><th>Connectés</th><th>En cours</th></tr></thead>
+    <tbody id="episodes"></tbody>
+  </table>
+  </div>
 </main>
 
 <script>
@@ -66,6 +77,14 @@ const SUPA_URL = "https://ymkbdhjddamohsdbjalo.supabase.co";
 const KEY = "sb_publishable_je0HEMynuhB6RHntQFg6xg_iatidNmt";
 let rows = [];
 const fmt = t => new Date(t).toLocaleTimeString("fr-FR", {hour:"2-digit", minute:"2-digit", second:"2-digit"});
+
+function showTab(which){
+  document.getElementById("tab-vue").style.display = which === "vue" ? "" : "none";
+  document.getElementById("tab-min").style.display = which === "min" ? "" : "none";
+  document.getElementById("btn-vue").classList.toggle("on", which === "vue");
+  document.getElementById("btn-min").classList.toggle("on", which === "min");
+}
+showTab("vue");
 
 function render(){
   const last = rows[0];
