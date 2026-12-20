@@ -37,9 +37,9 @@
 
   <h2 style="font-size:1rem;color:#1f3a5f;">Aujourd'hui</h2>
   <div id="day"></div>
-  <h2 style="font-size:1rem;color:#1f3a5f;">Épisodes d'attente (aujourd'hui)</h2>
+  <h2 style="font-size:1rem;color:#1f3a5f;">Relevés par minute (aujourd'hui)</h2>
   <table style="margin-bottom:16px;">
-    <thead><tr><th>Heure</th><th>En attente</th><th>Connectés</th><th>Disponibles</th><th>En cours</th></tr></thead>
+    <thead><tr><th>Heure</th><th>En attente</th><th>Attente réception</th><th>Post-travail</th><th>En ligne (entrant/manuel)</th><th>Connectés</th><th>En cours</th></tr></thead>
     <tbody id="episodes"></tbody>
   </table>
 
@@ -117,10 +117,15 @@ function renderDay(){
     `<div class="card"><div class="lbl">Relevés avec attente</div><div class="big">${withAtt.length}</div><div class="mu">sur ${rows.length} relevés</div></div>` +
     `<div class="card"><div class="lbl">Attente sans chargé disponible</div><div class="big">${sansDispo}</div><div class="mu">relevés</div></div>` +
     '</div>';
-  document.getElementById("episodes").innerHTML = withAtt.slice(0,100).map(r => {
-    const d = dispo(r);
-    return `<tr><td>${fmt(r.t)}</td><td class="red">${r.attente_total}</td><td>${r.connectes ?? "–"}</td><td>${d ?? "–"}</td><td>${r.en_cours_total ?? "–"}</td></tr>`;
-  }).join("") || '<tr><td colspan="5">Aucun appel en attente aujourd\'hui</td></tr>';
+  const st = r => (r.files && r.files.statuts) || {};
+  document.getElementById("episodes").innerHTML = rows.slice(0,300).map(r => {
+    const s = st(r);
+    const hasS = !!(r.files && r.files.statuts);
+    const post = hasS ? (s.postE||0) + (s.postM||0) : "–";
+    const recep = hasS ? (s.recep||0) : "–";
+    const enl = hasS ? (s.entrant||0) + (s.manuel||0) : "–";
+    return `<tr><td>${fmt(r.t)}</td><td class="${(r.attente_total||0)>0?'red':''}">${r.attente_total ?? "–"}</td><td>${recep}</td><td>${post}</td><td>${enl}</td><td>${r.connectes ?? "–"}</td><td>${r.en_cours_total ?? "–"}</td></tr>`;
+  }).join("") || '<tr><td colspan="7">Aucun relevé aujourd\'hui</td></tr>';
 }
 
 function drawChart(){
