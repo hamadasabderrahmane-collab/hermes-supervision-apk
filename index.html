@@ -35,7 +35,15 @@
     <div class="card"><div class="lbl">Appels en cours</div><div class="big" id="enc">–</div></div>
   </div>
 
-  <h2 style="font-size:1rem;color:#1f3a5f;">Connectés et attente – 60 derniers relevés</h2>
+  <h2 style="font-size:1rem;color:#1f3a5f;">Aujourd'hui</h2>
+  <div id="day"></div>
+  <h2 style="font-size:1rem;color:#1f3a5f;">Épisodes d'attente (aujourd'hui)</h2>
+  <table style="margin-bottom:16px;">
+    <thead><tr><th>Heure</th><th>En attente</th><th>Connectés</th><th>Disponibles</th><th>En cours</th></tr></thead>
+    <tbody id="episodes"></tbody>
+  </table>
+
+  <h2 style="font-size:1rem;color:#1f3a5f;">Connectés et attente – aujourd'hui</h2>
   <svg id="chart" viewBox="0 0 600 120" preserveAspectRatio="none"></svg>
   <p class="mu">Bleu : chargés connectés. Rouge : appels en attente.</p>
 
@@ -71,6 +79,7 @@ function render(){
     `<tr><td>${fmt(r.t)}</td><td>${r.connectes ?? "–"}</td><td class="${(r.attente_total||0)>0?'red':''}">${r.attente_total ?? "–"}</td><td>${r.en_cours_total ?? "–"}</td></tr>`
   ).join("");
   renderStatuts(last);
+  renderDay();
   drawChart();
 }
 
@@ -98,8 +107,24 @@ function renderStatuts(last){
   ).join("");
 }
 
+function renderDay(){
+  const dispo = r => { const s = (r.files && r.files.statuts) || null; return s ? (s.entrant||0)+(s.manuel||0)+(s.recep||0) : null; };
+  const withAtt = rows.filter(r => (r.attente_total||0) > 0);
+  const peak = rows.reduce((p, r) => (r.attente_total||0) > (p.attente_total||0) ? r : p, {attente_total: 0});
+  const sansDispo = rows.filter(r => (r.attente_total||0) > 0 && dispo(r) === 0).length;
+  document.getElementById("day").innerHTML = '<div class="grid">' +
+    `<div class="card ${peak.attente_total > 0 ? 'alert' : ''}"><div class="lbl">Pic d'attente</div><div class="big">${peak.attente_total||0}</div><div class="mu">${peak.t ? fmt(peak.t) : '–'}</div></div>` +
+    `<div class="card"><div class="lbl">Relevés avec attente</div><div class="big">${withAtt.length}</div><div class="mu">sur ${rows.length} relevés</div></div>` +
+    `<div class="card"><div class="lbl">Attente sans chargé disponible</div><div class="big">${sansDispo}</div><div class="mu">relevés</div></div>` +
+    '</div>';
+  document.getElementById("episodes").innerHTML = withAtt.slice(0,100).map(r => {
+    const d = dispo(r);
+    return `<tr><td>${fmt(r.t)}</td><td class="red">${r.attente_total}</td><td>${r.connectes ?? "–"}</td><td>${d ?? "–"}</td><td>${r.en_cours_total ?? "–"}</td></tr>`;
+  }).join("") || '<tr><td colspan="5">Aucun appel en attente aujourd\'hui</td></tr>';
+}
+
 function drawChart(){
-  const data = rows.slice(0,60).reverse();
+  const data = rows.slice().reverse();
   const svg = document.getElementById("chart");
   if (data.length < 2){ svg.innerHTML = ""; return; }
   const maxC = Math.max(20, ...data.map(d=>d.connectes||0));
@@ -117,7 +142,8 @@ function setState(live){
 
 async function load(){
   try {
-    const url = SUPA_URL + "/rest/v1/hermes_samples?select=t,connectes,attente_total,en_cours_total,files&order=t.desc&limit=300";
+    const debut = new Date(); debut.setHours(0, 0, 0, 0);
+    const url = SUPA_URL + "/rest/v1/hermes_samples?select=t,connectes,attente_total,en_cours_total,files&t=gte." + encodeURIComponent(debut.toISOString()) + "&order=t.desc&limit=2000";
     const r = await fetch(url, {headers: {apikey: KEY, Authorization: "Bearer " + KEY}});
     if (!r.ok) throw new Error("HTTP " + r.status);
     rows = await r.json();
