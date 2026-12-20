@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Supervision chargés – temps réel</title>
+<style>
+  body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f4f6fa;color:#1d2433;margin:0;padding:16px;}
+  main{max-width:900px;margin:0 auto;}
+  h1{font-size:1.3rem;color:#1f3a5f;margin:0 0 4px;}
+  .mu{color:#6b7385;font-size:.85rem;}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:14px 0;}
+  .card{background:#fff;border-radius:12px;padding:14px;box-shadow:0 1px 2px rgba(0,0,0,.05);}
+  .big{font-size:2rem;font-weight:700;color:#1f3a5f;}
+  .alert{border-left:6px solid #c0392b;}
+  .ok{border-left:6px solid #27ae60;}
+  .lbl{font-size:.8rem;color:#6b7385;text-transform:uppercase;letter-spacing:.03em;}
+  table{width:100%;border-collapse:collapse;font-size:.85rem;background:#fff;border-radius:12px;overflow:hidden;}
+  th,td{padding:6px 8px;text-align:left;border-bottom:1px solid #eef1f6;}
+  th{background:#eef2f8;color:#1f3a5f;}
+  .red{color:#c0392b;font-weight:700;}
+  .state{display:inline-block;padding:2px 10px;border-radius:10px;color:#fff;font-size:.8rem;}
+  .live{background:#27ae60;} .dead{background:#c0392b;}
+  svg{width:100%;height:120px;background:#fff;border-radius:12px;}
+</style>
+</head>
+<body>
+<main>
+  <h1>Supervision des chargés – temps réel</h1>
+  <p class="mu">Mise à jour toutes les 30 secondes. <span id="state" class="state dead">chargement</span> <span id="age"></span></p>
+
+  <div class="grid">
+    <div class="card ok" id="cardConn"><div class="lbl">Chargés connectés</div><div class="big" id="conn">–</div></div>
+    <div class="card" id="cardAtt"><div class="lbl">Appels en attente</div><div class="big" id="att">–</div></div>
+    <div class="card"><div class="lbl">Appels en cours</div><div class="big" id="enc">–</div></div>
+  </div>
+
+  <h2 style="font-size:1rem;color:#1f3a5f;">Connectés et attente – 60 derniers relevés</h2>
+  <svg id="chart" viewBox="0 0 600 120" preserveAspectRatio="none"></svg>
+  <p class="mu">Bleu : chargés connectés. Rouge : appels en attente.</p>
+
+  <h2 style="font-size:1rem;color:#1f3a5f;">Derniers relevés</h2>
+  <table>
+    <thead><tr><th>Heure</th><th>Connectés</th><th>En attente</th><th>En cours</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+</main>
+
+<script>
+const SUPA_URL = "https://ymkbdhjddamohsdbjalo.supabase.co";
+const KEY = "sb_publishable_je0HEMynuhB6RHntQFg6xg_iatidNmt";
+let rows = [];
+const fmt = t => new Date(t).toLocaleTimeString("fr-FR", {hour:"2-digit", minute:"2-digit", second:"2-digit"});
+
+function render(){
+  const last = rows[0];
+  if (last){
+    document.getElementById("conn").textContent = last.connectes ?? "–";
+    document.getElementById("att").textContent = last.attente_total ?? "–";
+    document.getElementById("cardAtt").className = "card " + ((last.attente_total||0) > 0 ? "alert" : "");
+    document.getElementById("enc").textContent = last.en_cours_total ?? "–";
+  }
+  document.getElementById("rows").innerHTML = rows.slice(0,15).map(r =>
+    `<tr><td>${fmt(r.t)}</td><td>${r.connectes ?? "–"}</td><td class="${(r.attente_total||0)>0?'red':''}">${r.attente_total ?? "–"}</td><td>${r.en_cours_total ?? "–"}</td></tr>`
+  ).join("");
+  drawChart();
+}
+
+function drawChart(){
+  const data = rows.slice(0,60).reverse();
+  const svg = document.getElementById("chart");
+  if (data.length < 2){ svg.innerHTML = ""; return; }
+  const maxC = Math.max(20, ...data.map(d=>d.connectes||0));
+  const maxA = Math.max(1, ...data.map(d=>d.attente_total||0));
+  const pts = (key, max) => data.map((d,i)=>`${(i/(data.length-1))*600},${120-((d[key]||0)/max)*110-5}`).join(" ");
+  svg.innerHTML = `<polyline fill="none" stroke="#1f3a5f" stroke-width="2" points="${pts('connectes', maxC)}"/>
+                   <polyline fill="none" stroke="#c0392b" stroke-width="2" points="${pts('attente_total', maxA)}"/>`;
+}
+
+function setState(live){
+  const s = document.getElementById("state");
+  s.textContent = live ? "en direct" : "hors ligne";
+  s.className = "state " + (live ? "live" : "dead");
+}
+
+async function load(){
+  try {
+    const url = SUPA_URL + "/rest/v1/hermes_samples?select=t,connectes,attente_total,en_cours_total&order=t.desc&limit=300";
+    const r = await fetch(url, {headers: {apikey: KEY, Authorization: "Bearer " + KEY}});
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    rows = await r.json();
+    render();
+  } catch (e) {
+    console.error(e);
+    setState(false);
+  }
+}
+
+setInterval(() => {
+  if (!rows[0]) return;
+  const s = Math.round((Date.now() - new Date(rows[0].t)) / 1000);
+  document.getElementById("age").textContent = "· dernier relevé il y a " + s + " s";
+  setState(s <= 180);
+}, 1000);
+
+load();
+setInterval(load, 30000);
+</script>
+</body>
+</html>
