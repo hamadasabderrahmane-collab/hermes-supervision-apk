@@ -39,6 +39,13 @@
   <svg id="chart" viewBox="0 0 600 120" preserveAspectRatio="none"></svg>
   <p class="mu">Bleu : chargés connectés. Rouge : appels en attente.</p>
 
+  <h2 style="font-size:1rem;color:#1f3a5f;">Statuts des agents (dernier relevé)</h2>
+  <div id="statuts"></div>
+  <table style="margin-bottom:16px;">
+    <thead><tr><th>Agent</th><th>Statut</th><th>Durée</th></tr></thead>
+    <tbody id="agents"></tbody>
+  </table>
+
   <h2 style="font-size:1rem;color:#1f3a5f;">Derniers relevés</h2>
   <table>
     <thead><tr><th>Heure</th><th>Connectés</th><th>En attente</th><th>En cours</th></tr></thead>
@@ -63,7 +70,32 @@ function render(){
   document.getElementById("rows").innerHTML = rows.slice(0,15).map(r =>
     `<tr><td>${fmt(r.t)}</td><td>${r.connectes ?? "–"}</td><td class="${(r.attente_total||0)>0?'red':''}">${r.attente_total ?? "–"}</td><td>${r.en_cours_total ?? "–"}</td></tr>`
   ).join("");
+  renderStatuts(last);
   drawChart();
+}
+
+const LABELS = {recep:"Attente réception", entrant:"En ligne entrant", manuel:"En ligne manuel", dej:"Pause déjeuner",
+  postE:"Post-travail entrant", postM:"Post-travail manuel", occ:"Occupé", num:"Numérotation", att:"Attente", pause:"Pause", autre:"Autre"};
+const COLORS = {recep:"#2e86de", entrant:"#27ae60", manuel:"#16a085", dej:"#f39c12", postE:"#8e44ad", postM:"#c0392b",
+  occ:"#7f8c8d", num:"#d35400", att:"#2980b9", pause:"#f1c40f", autre:"#999"};
+
+function renderStatuts(last){
+  const f = last && last.files;
+  const box = document.getElementById("statuts");
+  const agents = f && Array.isArray(f.agents) ? f.agents : null;
+  if (!agents){
+    box.innerHTML = '<p class="mu">Pas encore de détail par statut (le collecteur mis à jour n\'a pas encore envoyé de relevé).</p>';
+    document.getElementById("agents").innerHTML = "";
+    return;
+  }
+  const counts = f.statuts || {};
+  box.innerHTML = '<div class="grid">' +
+    `<div class="card" style="border-left:6px solid #1f3a5f"><div class="lbl">Agents affichés</div><div class="big">${agents.length}</div></div>` +
+    Object.keys(counts).map(k => `<div class="card" style="border-left:6px solid ${COLORS[k]||'#999'}"><div class="lbl">${LABELS[k]||k}</div><div class="big">${counts[k]}</div></div>`).join("") +
+    '</div>';
+  document.getElementById("agents").innerHTML = agents.map(a =>
+    `<tr><td>${a.nom}</td><td style="color:${COLORS[a.cat]||'#999'};font-weight:600">${a.statut || "–"}</td><td>${a.duree || "–"}</td></tr>`
+  ).join("");
 }
 
 function drawChart(){
@@ -85,7 +117,7 @@ function setState(live){
 
 async function load(){
   try {
-    const url = SUPA_URL + "/rest/v1/hermes_samples?select=t,connectes,attente_total,en_cours_total&order=t.desc&limit=300";
+    const url = SUPA_URL + "/rest/v1/hermes_samples?select=t,connectes,attente_total,en_cours_total,files&order=t.desc&limit=300";
     const r = await fetch(url, {headers: {apikey: KEY, Authorization: "Bearer " + KEY}});
     if (!r.ok) throw new Error("HTTP " + r.status);
     rows = await r.json();
