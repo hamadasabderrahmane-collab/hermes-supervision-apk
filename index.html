@@ -62,6 +62,11 @@ button.ghost{background:none;border:1px solid var(--line);border-radius:10px;pad
       <button class="primary" id="addItemBtn" type="button">Ajouter</button>
     </div>
     <button class="ghost" id="resetBtn" type="button">Tout décocher</button>
+    <details style="margin-top:12px">
+      <summary style="cursor:pointer;color:var(--accent);font-weight:600">Importer une liste</summary>
+      <textarea id="importTxt" rows="8" placeholder="Collez votre liste, un article par ligne (formats - [ ] ou - [x] acceptés)" style="margin-top:8px;font:inherit;padding:10px;border:1px solid var(--line);border-radius:10px;width:100%;color:var(--ink);background:#fff"></textarea>
+      <button class="primary" id="importBtn" type="button" style="margin-top:8px">Importer</button>
+    </details>
   </div>
 </section>
 
@@ -231,6 +236,18 @@ document.getElementById('addItemBtn').addEventListener('click', () => {
   save(KEY_LIST, items); renderList();
 });
 document.getElementById('newItem').addEventListener('keydown', e => { if (e.key === 'Enter') document.getElementById('addItemBtn').click(); });
+
+document.getElementById('importBtn').addEventListener('click', () => {
+  const lines = document.getElementById('importTxt').value.split('\n');
+  lines.forEach(raw => {
+    const m = raw.match(/^\s*(?:[-*•]\s*)?(\[( |x|X)\]\s*)?(.*)$/);
+    const label = m ? m[3].trim() : raw.trim();
+    if (!label) return;
+    items.push({cat: 'Autres', label: label, done: !!(m && m[2] && m[2].toLowerCase() === 'x')});
+  });
+  document.getElementById('importTxt').value = '';
+  save(KEY_LIST, items); renderList();
+});
 
 document.getElementById('resetBtn').addEventListener('click', () => {
   items = items.map(i => ({...i, done: false}));
